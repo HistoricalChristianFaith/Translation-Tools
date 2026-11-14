@@ -8,6 +8,7 @@ from htmlkit import verse_heading, book_heading, label_heading, verse_coverage  
 
 # --- where (chosen in the location interview) ---
 SRC_GLOB = "english/*_english.txt"
+UNITS = None                # a run split across pages: the unit numbers this page holds, e.g. list(range(1, 6))
 OUTPUT = %%OUTPUT%%
 
 # --- title, note, rights ---

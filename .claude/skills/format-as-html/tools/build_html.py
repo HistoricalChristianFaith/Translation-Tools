@@ -34,7 +34,7 @@ def target_paths(cfg, units):
 def build(cfg, work_dir):
     """-> (docs {key: html}, report dict). Raises nothing for content problems: they go to gates."""
     gates, adv, log = {}, [], []
-    units = K.load_units(work_dir, cfg.SRC_GLOB)
+    units = K.load_units(work_dir, cfg.SRC_GLOB, cfg.UNITS)
     nums = [u.n for u in units]
     struct_errs = []
     if nums != list(range(nums[0], nums[0] + len(nums))):

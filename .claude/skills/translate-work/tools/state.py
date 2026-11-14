@@ -33,7 +33,8 @@ import shutil
 import sys
 
 PHASES = ["survey", "stage", "structure", "normalize", "B", "R2", "R4", "R1", "R3", "R5", "R6",
-          "R8", "convergence", "R7", "configure", "translate", "validate", "grade", "report"]
+          "R8", "convergence", "R7", "configure", "translate", "validate", "grade", "report",
+          "research"]
 # The model every subagent and the orchestrator run on (SPEC §8.4). Compared without a context
 # suffix, so an older pin's `claude-opus-5-5[1m]` matches (Opus 5.5 has the 1M window by default).
 PINNED_MODEL = "claude-opus-5-5"

@@ -63,6 +63,7 @@ commands that work in both:
 | `grade`, `grade-r<k>` (review rounds) | `15_grade_review.md` | packet (whole) | |
 | `grade-scan`, `grade-r<k>-scan` | `15a_grade_scan.md` | unit `u<NN>` or batch `u<NN>-u<MM>` | `retry` |
 | `report` | `16_report.md` | `report` | |
+| `research` | `17_research.md` | `docket`, `r<k>` (a group in `run/research/docket.json`), or `apply` | |
 | `<P>-repair` (e.g. `R2-repair`) | `gate_repair.md` | packet (whole) | error lines in the assignment file |
 
 An unknown PHASE, or a missing phase file: write nothing, return `boot failed: <reason>`.

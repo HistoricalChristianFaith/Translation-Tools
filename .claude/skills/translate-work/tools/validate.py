@@ -228,39 +228,60 @@ def cmd_settle(cfg, a):
 # --- Fixes ----------------------------------------------------------------------------
 
 
-def fix_problem(cfg, text, n_blocks, old, new):
+PUNCT = ",;:."
+
+
+def splice(text, old, new):
+    """Replace the one `old` in `text` with `new`; a mark of PUNCT doubled across either seam
+    (`new` ends in ',' and the text after it starts with ',') collapses to one -- never an
+    ellipsis (a run of 3+). -> (new text, the collapsed marks)."""
+    s = text.index(old)
+    out, e, collapsed = text[:s] + new + text[s + len(old):], s + len(new), []
+    for seam in sorted({s, e}, reverse=True):
+        ch = out[seam - 1: seam]
+        if seam > 0 and ch in PUNCT and ch and out[seam: seam + 1] == ch \
+                and out[seam - 2: seam - 1] != ch and out[seam + 1: seam + 2] != ch:
+            out = out[:seam] + out[seam + 1:]
+            collapsed.append(ch)
+    return out, collapsed
+
+
+def fix_problem(cfg, text, n_blocks, old, new, notes=None):
     """The guard every fix must pass (shared by check-findings and apply).
-    -> (None, new text) or (reason, None)."""
+    -> (None, new text) or (reason, None). Collapsed doubled marks go on `notes`."""
     if old == new:
         return "old == new", None
     count = text.count(old)
     if count != 1:
         return ("`old` not found" if count == 0 else f"`old` not unique ({count})"), None
-    cand = text.replace(old, new, 1)
+    cand, collapsed = splice(text, old, new)
     body = C.english_body(cand)
     if not C.marks_ok(cfg, body):
         return "would unbalance marks", None
     if len(C.paragraphs(body)) != n_blocks:
         return "would change the block count", None
+    if notes is not None:
+        notes.extend(collapsed)
     return None, cand
 
 
 def apply_fixes(cfg, raw, findings):
-    """Apply the findings' fixes in order to `raw` (in memory). -> (text, applied, skipped)."""
+    """Apply the findings' fixes in order to `raw` (in memory).
+    -> (text, applied, skipped, collapsed marks)."""
     n_blocks = len(C.paragraphs(C.english_body(raw)))
-    text, applied, skipped = raw, [], []
+    text, applied, skipped, collapsed = raw, [], [], []
     for f in findings:
         fix = f["fix"]
         if not fix:
             skipped.append((f, "no concrete edit -- manual review"))
             continue
-        why, cand = fix_problem(cfg, text, n_blocks, fix["old"], fix["new"])
+        why, cand = fix_problem(cfg, text, n_blocks, fix["old"], fix["new"], collapsed)
         if why:
             skipped.append((f, why))
         else:
             text = cand
             applied.append((f, f"{fix['old']!r} -> {fix['new']!r}"))
-    return text, applied, skipped
+    return text, applied, skipped, collapsed
 
 
 def normalize(obj):
@@ -424,7 +445,7 @@ def apply_unit(cfg, phase, n):
         if want is None or C.sha256(raw) != want:
             return "error", "REFUSED: the English changed after the scanner saw it: bundle again"
     r = normalize(obj)
-    text, applied, skipped = apply_fixes(cfg, raw, r["findings"])
+    text, applied, skipped, collapsed = apply_fixes(cfg, raw, r["findings"])
     if j is None:
         j = {"state": "pending", "findings_sha256": f_sha, "english_before": C.sha256(raw),
              "english_after": C.sha256(text),
@@ -438,7 +459,8 @@ def apply_unit(cfg, phase, n):
         C.write(eng_file, text)
     j["state"] = "done"
     C.write_json(jp, j)
-    return "done", f"applied {len(j['applied'])}, skipped {len(j['skipped'])}"
+    return "done", (f"applied {len(j['applied'])}, skipped {len(j['skipped'])}"
+                    + "".join(f"; collapsed doubled {ch!r}" for ch in collapsed))
 
 
 def cmd_apply(cfg, a):
