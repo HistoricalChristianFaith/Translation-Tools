@@ -212,6 +212,21 @@ class Negative(Base):
         self.gate_fails(out, "structure")
 
 
+    def test_units_selects_a_page_and_checks_the_manifest(self):
+        work = make_work(self.tmp)
+        run_dir = os.path.join(work, "_source", "run")
+        os.makedirs(run_dir)
+        n_all = len(os.listdir(os.path.join(work, "english")))
+        with open(os.path.join(run_dir, "manifest.json"), "w") as fh:
+            json.dump({"units": [{"n": n, "passage": None, "pages": []} for n in range(n_all)]}, fh)
+        with self.assertRaises(K.BuildError):            # a subset without UNITS is refused
+            K.load_units(work, "english/section0[0-2]_english.txt")
+        units = K.load_units(work, "english/*_english.txt", [1, 2, 3])
+        self.assertEqual([u.n for u in units], [1, 2, 3])
+        with self.assertRaises(K.BuildError):            # a unit the manifest doesn't have
+            K.load_units(work, "english/*_english.txt", [1, n_all + 5])
+
+
 class Library(unittest.TestCase):
     def test_apostrophes(self):
         t = "Esau’s house; the prophets’ words; ‘a quote’ here"

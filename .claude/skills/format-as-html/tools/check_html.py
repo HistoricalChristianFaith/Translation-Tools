@@ -36,7 +36,7 @@ def main():
         work = os.path.abspath(os.path.expanduser(a.work_dir))
         try:
             cfg = K.load_config(a.config or os.path.join(work, "html_config.py"))
-            units = K.load_units(work, cfg.SRC_GLOB)
+            units = K.load_units(work, cfg.SRC_GLOB, cfg.UNITS)
             items, serr = K.build_items(cfg, units, [])
             errs += serr
             errs += [f"fidelity: {e}" for e in K.gate_fidelity(K.expected_stream(cfg, items), K.output_stream(doc))]

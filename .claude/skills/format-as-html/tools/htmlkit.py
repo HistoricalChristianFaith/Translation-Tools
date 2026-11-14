@@ -84,13 +84,25 @@ HEADER_PASSAGE_RE = re.compile(r":\s*([A-Z][A-Za-z]*\.?\s+\d[\d:\-–ab, ]*?)\s*
 HEADER_PAGES_RE = re.compile(r"\b(pp?|cols?)\.\s*(\d+)(?:\s*[–\-]\s*(\d+))?")
 
 
-def load_units(work_dir, src_glob):
+def load_units(work_dir, src_glob, only=None):
+    """Read the English units. `only` (config UNITS): the run's unit numbers this page holds, for a
+    run split across several pages; then exactly those units must exist, instead of every manifest unit."""
     import glob
     files = sorted(glob.glob(os.path.join(work_dir, src_glob)), key=unit_number)
+    if only is not None:
+        want = {int(n) for n in only}
+        files = [p for p in files if unit_number(p) in want]
+        missing = sorted(want - {unit_number(p) for p in files})
+        if missing:
+            raise BuildError(f"UNITS {missing} have no English file matching {src_glob!r}")
     if not files:
         raise BuildError(f"no English files match {src_glob!r} under {work_dir}")
     man = load_json(os.path.join(work_dir, "_source", "run", "manifest.json")) or {}
     by_n = {u["n"]: u for u in man.get("units", [])}
+    if only is not None and by_n:
+        unknown = sorted(n for n in {int(n) for n in only} if n not in by_n)
+        if unknown:
+            raise BuildError(f"UNITS {unknown} are not in the manifest")
     units = []
     for p in files:
         n = unit_number(p)
@@ -106,7 +118,7 @@ def load_units(work_dir, src_glob):
             pm = next((HEADER_PAGES_RE.search(h) for h in header if HEADER_PAGES_RE.search(h)), None)
             pages = [pm.group(2), pm.group(3) or pm.group(2)] if pm else []
         units.append(Unit(n, p, header, blocks, passage, pages))
-    if man.get("units") and len(units) != len(by_n):
+    if only is None and man.get("units") and len(units) != len(by_n):
         raise BuildError(f"{len(units)} English files but {len(by_n)} manifest units")
     return units
 
@@ -122,6 +134,7 @@ def load_json(path):
 
 DEFAULTS = {
     "SRC_GLOB": "english/*_english.txt",
+    "UNITS": None,
     "OUTPUT": None,
     "H1": None,
     "SOURCE_NOTE": None,
