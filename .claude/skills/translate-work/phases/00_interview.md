@@ -201,7 +201,7 @@ agents  ≈ 1 (survey) + 2 (stage) + 1-5 (structure)
         + batches × (1 translate + 2 validate scans + 1 if oracle) (full per-unit phases)
         + ≈ batches × 1.5 (later rounds' scans, on changed sets)
         + packets × (2 + 1 if oracle) (first review rounds) + ≈ packets × 1.5 (later rounds, rechecks)
-        + 1 (report)
+        + 1 (report) + 2 + ≈3 (research: docket, apply, one per group of cruxes)
 batches ≈ ceil(units / 6)   (per-unit phases dispatch runs of up to 6 consecutive units per agent)
 ```
 Use the unit and page counts from the survey.
@@ -217,7 +217,9 @@ Show a plan of at most 15 lines:
   doubts left after R6 against the other sources the survey found (name them, e.g. the
   digitized manuscript, or "none: page image and oracle only"); the English is then checked in
   2–5 validation rounds against our source and 1–3 grading rounds against the oracle, repeated
-  while a round still makes substantive fixes;
+  while a round still makes substantive fixes; after the report, the passages it flags for a
+  human look are researched online (other editions, lexica, scholarship), and each proposed
+  change comes back as a decision;
 - the estimated agents;
 - where the result will be (`<WORK_DIR>/english/`);
 - that the run spans sessions: at ~400k tokens of my context I stop at a safe point and ask you

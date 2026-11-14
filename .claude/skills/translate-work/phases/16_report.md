@@ -49,6 +49,8 @@ the translation later. Base it only on files, never on guesses. Collect numbers 
 - Review rounds: <per round: key, packets, fixes, substantive>; not settled: <packets> | none
 - Open items: <x> uncertain readings (ledger: <o> open / <d> deferred of <t>), <y> doubts from review, decisions auto-resolved: <z>
 - Review first: <3-6 specific units or items that most deserve a human look, and why>
+  (the research phase that follows settles each one online, so make every item precise: unit,
+  verse or section, the words in question, and the question itself)
 
 ---
 

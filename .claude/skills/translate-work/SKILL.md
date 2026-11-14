@@ -6,7 +6,8 @@ description: >
   text, oracle), surveys online sources, then orchestrates subagents through staging,
   seed normalization, multi-pass source-text verification (B, R2, R4, R1, R3, R5, R6, R8
   doubt resolution, convergence, R7), and
-  translate / validate / grade. Resumable across sessions.
+  translate / validate / grade, then researches the report's flagged cruxes online.
+  Resumable across sessions.
 argument-hint: "[author and work, e.g. 'Origen, Homilies on Numbers'] | [path to a work folder to resume]"
 ---
 
@@ -52,7 +53,8 @@ Wait for their reply. If they want the settings, add (merge) them, and stop.
   installed correctly." **Never improvise the method.**
 
 **Step 2: Prerequisites.** Run one Bash command that checks: `python3 -c "import PIL"`,
-`pdftotext -v`, `pdftoppm -v`, `pdfinfo -v`, `opj_decompress -h`, and
+`pdftotext -v`, `pdftoppm -v`, `pdfinfo -v`, `command -v opj_decompress` (not
+`opj_decompress -h`: it exits 1 even when installed, so test presence, not the exit code), and
 (optional) `tesseract --list-langs`. If something required is missing, give the exact install
 command (macOS: `brew install poppler openjpeg tesseract tesseract-lang`;
 `python3 -m pip install pillow`) and stop until the user confirms it's installed.
@@ -265,6 +267,7 @@ Any unchecked box means the phase is not done.
 | 14 | `validate` | `14a_validate_scan.md`, `14_validate_review.md` | 2–5 review rounds: per-unit scans (in batches), `apply`, per-packet reviewers (+ a confirm round) | `validation_review*.md` | every round's reviewers done; structure: no `ERROR` |
 | 15 | `grade` | `15a_grade_scan.md`, `15_grade_review.md` | 1–3 review rounds (per-unit scans in batches, per-packet reviewers), each followed by a `validate-g` recheck loop (skip if no oracle) | `grading_review*.md`, `validation_review_g*.md` | every round's reviewers done; structure: no `ERROR` |
 | 16 | `report` | `16_report.md` | one agent, role `report` (`--expect report`) | `run/report_notes.md` (the agent writes `run/FINAL_REPORT.md`) | file exists |
+| 17 | `research` | `17_research.md` | role `docket`, then one researcher per group (`r1`, `r2`, …), then role `apply` (see *Research*) | `research_pass.md` | structure: no `ERROR`; `check_base` |
 
 The **Report** column is the `--report` argument for `merge_notes.py`, relative to `_source/`.
 Every merge, in every phase and review round, may print `ORCHESTRATOR: n item(s)`: settle and ack
@@ -548,9 +551,42 @@ If `grade-r3` still has a changed set (after its recheck loop), mark the phase d
 ### Report
 
 First `T/merge_notes.py W --pending`, and settle what it lists (the report lists whatever stays
-un-acked). Then dispatch `PHASE=report ASSIGNMENT=report`. Then read **only** the `## Summary` section at the top
-of `${RUN_DIR}/FINAL_REPORT.md` (up to its first `---`), show it to the user with the path of
-the English files, and mark `report` done.
+un-acked). Then dispatch `PHASE=report ASSIGNMENT=report`, check
+`T/status_check.py W --phase report --expect report`, and mark `report` done. Go on to *Research*.
+(The report's Summary goes to the user at the end of Research, once it records the outcome.)
+
+### Research (phase 17): the report's cruxes, settled online
+
+The report's **Review first** list names the passages most worth a human look. This phase gives
+each one the look a scholar would: other editions, the commented text in every language, lexica,
+the author's parallels and modern scholarship, all searched online. The question each time is
+"what is most likely true?". Researchers only propose; changes go through decisions, so in
+`checkpoints` / `guided` mode the user approves each one.
+1. `T/state.py phase W research in_progress`, `T/state.py snapshot W pre-research --dir english`,
+   `T/state.py snapshot W pre-research-src` (the source text), clear
+   `${RUN_DIR}/assignments/research/`.
+2. Dispatch `PHASE=research ASSIGNMENT=docket`; `T/status_check.py W --phase research --expect docket`.
+   Its status is `skipped` (nothing to research): mark the phase `skipped --note "nothing to research"`,
+   and go to step 6. Otherwise the group ids:
+   `python3 -c 'import json,sys;print(",".join(json.load(open(sys.argv[1]))["groups"]))' "${RUN_DIR}/status/research/docket.json"`.
+3. Dispatch one agent per group (`PHASE=research ASSIGNMENT=<gid>`), in waves of 6; then
+   `T/status_check.py W --phase research --expect <gid> [--expect <gid> …]` must print
+   `GATE status_check: PASS` (retry rules as for any role).
+4. **Decisions** as at the end of any phase (*Decisions & checkpoints*): every proposed change is
+   one decision, `Change` or `Keep`. In `checkpoints` / `guided` mode, put the verdict and its
+   confidence in each option's description. Then dispatch `PHASE=research ASSIGNMENT=apply`, even
+   if every answer was `Keep`: it writes the outcome into the report. Then
+   `T/status_check.py W --phase research --expect apply`.
+5. `T/merge_notes.py W --phase research --report research_pass.md --title "Crux research"`
+   (settle its `ORCHESTRATOR` items). **Gates:** `T/validate.py … --structure-only --summary` →
+   `GATE validate: PASS`, and `T/check_base.py W --quiet` → `GATE check_base: PASS`. Mark
+   `research` done (`--note "<n> items, <c> changed"`), auto-commit as usual.
+6. Read **only** the `## Summary` section at the top of `${RUN_DIR}/FINAL_REPORT.md` (up to its
+   first `---`), and show it to the user with the path of the English files. Mention that the
+   research files are in `${RUN_DIR}/research/`.
+
+A run finished before this phase existed shows `research` as its next phase on resume, so the
+phase can be run on an old run as is.
 
 ## Decisions & checkpoints
 
@@ -618,6 +654,9 @@ The interview detects `${RUN_DIR}/state.json` and offers to resume. On resume:
    `review_step` give the round in progress and where it stands; continue it as *Review rounds*
    → *Re-running and resuming a round* says. The earlier rounds' changed sets can be re-derived
    with `status_check.py … --nonzero substantive` on their keys.
+   `research` `in_progress`: the status files under `${RUN_DIR}/status/research/` say where it
+   stands (`docket`, then the groups it lists, then `apply`); dispatch only what is missing. If
+   every group is done but `apply.json` isn't, handle the open decisions first.
 6. **Runs started before the subagent migration.** A background `translate.py` / `validate.py`
    / `grade.py` script of the old kind may still be running: `pgrep -f "translate.py|validate.py|grade.py"`.
    If one is, wait for it once. Then: translate continues as in 4 (old English counts as
@@ -658,5 +697,5 @@ Subagents read these directly (via `shared/boot.md`). You read only `00_intervie
   `07_witness.md` · `08_oracle.md` · `09_consistency.md` · `10_variants.md` · `10b_doubts.md` ·
   `11_convergence.md` ·
   `12_configure.md` · `13_translate.md` · `14a_validate_scan.md` · `14_validate_review.md` ·
-  `15a_grade_scan.md` · `15_grade_review.md` · `16_report.md` ·
+  `15a_grade_scan.md` · `15_grade_review.md` · `16_report.md` · `17_research.md` ·
   `gate_repair.md`
