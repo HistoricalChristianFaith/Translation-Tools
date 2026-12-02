@@ -47,6 +47,8 @@ def main():
             "--glob", f"*{man['file_suffix']}"]
     for p in c.get("pairs", ["»«"]):
         args += ["--pair"] + (list(p) if isinstance(p, list) else [p])
+    for n in c.get("nest_ok", []):
+        args += ["--nest-ok", n]
     for e in c.get("even", []):
         args += ["--even", e]
     if c.get("even_exempt"):
@@ -54,6 +56,10 @@ def main():
     for f in c.get("forbid", []):
         args += ["--forbid", f]
     args += ["--anchor", man["anchor"]["regex"]]
+    if c.get("anchor_step"):
+        args += ["--anchor-step", str(c["anchor_step"])]
+    if c.get("anchor_steps"):
+        args += ["--anchor-steps", ",".join(str(v) for v in c["anchor_steps"])]
     args += ["--section", c.get("section_regex") or "none"]
     for unit, start in (c.get("section_start_for") or {}).items():
         args += ["--section-start-for", f"{unit}={start}"]

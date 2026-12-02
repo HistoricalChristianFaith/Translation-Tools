@@ -468,7 +468,10 @@ def render_inline(text, marks, apostrophe="'", where=""):
             continue
         opening = (ch in PAIRS) or (ch in EVEN and not (stack and stack[-1][0] == key))
         if opening:
-            if any(k == key for k, _ in stack) or (mode == "italic" and any(m == "italic" for _, m in stack)):
+            # a quote mark may nest inside itself (an edition's quote within quote, printed ‘ … ‘ … ’ … ’):
+            # quote mode alternates " and ' by depth, so it stays readable; every other mode refuses.
+            if (mode != "quote" and any(k == key for k, _ in stack)) or \
+                    (mode == "italic" and any(m == "italic" for _, m in stack)):
                 raise BuildError(f"{where}: nested {ch!r} in: {text[max(0, i - 30):i + 30]!r}")
             stack.append((key, mode))
             if mode == "italic":
